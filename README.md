@@ -4,17 +4,23 @@
 
 ![Model Probe 界面截图](docs/screenshot.png)
 
-## 下载（Windows 便携版）
+## 下载（Windows）
 
-**[⬇️ 下载最新版 zip](https://github.com/xfjsssq/model-probe/releases/latest)** · 免安装 · 自带 Node.js 运行时
+**[⬇️ 下载最新版](https://github.com/xfjsssq/model-probe/releases/latest)** — 两种包，任选其一：
 
-1. 下载 `Model-Probe-v0.1.0-win-x64-portable.zip`（约 36 MB），解压到任意文件夹（路径可以含中文或空格）。
+| 包 | 大小 | 说明 |
+| --- | --- | --- |
+| `Model-Probe-v0.1.0-win-x64-portable.zip` | 约 36 MB | **不想装 Node 就用这个**：自带 Windows x64 Node.js 运行时，解压即用 |
+| `Model-Probe-v0.1.0-win-x64-lite.zip` | 约 113 KB | 电脑已有 Node.js 18+：只有程序本体，启动器会从 PATH 找 `node` 并检查版本 ≥ 18 |
+
+1. 解压到任意文件夹（路径可以含中文或空格）。
 2. 双击解压出来的 **启动模型API测试面板.cmd**。
 3. 会弹出一个终端窗口并自动打开浏览器；使用期间终端窗口不要关，按 `Ctrl+C` 或关闭窗口即停止。
 
-- 自带 Windows x64 的 Node.js 运行时（`runtime\node.exe`），**不用另外安装 Node.js，也不用 `npm install`**；没有外部 CDN、字体或统计脚本。
+- 两种包的程序代码完全一样。轻量版找不到 Node 或版本低于 18 时，启动器会直接提示去 <https://nodejs.org>，不会静默失败。
+- 不需要 `npm install`，没有外部 CDN、字体或统计脚本。
 - 面板只监听 `127.0.0.1` 的随机空闲端口；API Key 只保存在页面内存中，不写盘。
-- 包内有 `SHA256SUMS.txt` 可校验；每个 Release 正文也列出 zip 的 SHA-256。
+- 包内有 `SHA256SUMS.txt` 可校验；每个 Release 正文也列出两个 zip 的 SHA-256。
 - 首次运行如果弹出「Windows 已保护你的电脑」：点 **更多信息 → 仍要运行**。程序没有代码签名，这是未签名程序的正常提示。
 - 不是 Windows？源码跨平台，见下面的「从源码运行」。
 
@@ -128,21 +134,27 @@ public/
   protocols.js              五种文本协议的请求构造、流式解析与判定（无 DOM 依赖）
 docs/screenshot.png         界面截图
 packaging/                  便携版外壳：启动器 .cmd、使用说明.txt、README.txt
-scripts/build-portable.ps1  用源码 + Node 运行时打 Windows 便携 zip
+packaging/lite/             轻量版外壳（需要系统 Node 18+）
+scripts/build-portable.ps1  打 Windows zip：默认便携版，-Lite 打轻量版
 test/smoke.mjs              不联网冒烟测试（语法检查 + 起服务 + 路由 / 安全头）
 .github/workflows/ci.yml    CI（Ubuntu / Windows × Node 18–24）
 ```
 
-## 打包 Windows 便携版
+## 打包 Windows 发布包
 
-`scripts/build-portable.ps1` 把源码、`packaging\` 和 Node 运行时组装成 Release 里那种 zip。
+`scripts/build-portable.ps1` 把源码和 `packaging\` 组装成 Release 里那种 zip。
 
-1. 准备 Windows x64 的 Node.js 运行时：从 <https://nodejs.org/en/download> 下载 `node-v24.x.x-win-x64.zip`，把里面的 `node.exe` 和 `LICENSE` 放到仓库的 `runtime\node.exe` 与 `runtime\NODE-LICENSE.txt`（`runtime/` 已被 `.gitignore` 忽略，不会进 git）。
-2. 在仓库根目录运行：
+- **便携版**（默认）还需要 Windows x64 的 Node.js 运行时：从 <https://nodejs.org/en/download> 下载 `node-v24.x.x-win-x64.zip`，把里面的 `node.exe` 和 `LICENSE` 放到仓库的 `runtime\node.exe` 与 `runtime\NODE-LICENSE.txt`（`runtime/` 已被 `.gitignore` 忽略，不会进 git）。
+- **轻量版**（`-Lite`）不需要运行时。
+
+在仓库根目录运行：
 
 ```powershell
 pwsh -File scripts\build-portable.ps1 -Version 0.1.0
 # 产物：release\Model-Probe-v0.1.0-win-x64-portable.zip
+
+pwsh -File scripts\build-portable.ps1 -Version 0.1.0 -Lite
+# 产物：release\Model-Probe-v0.1.0-win-x64-lite.zip（不需要 Node 运行时）
 ```
 
 脚本会按实际文件重算包内 `SHA256SUMS.txt`，并打印 zip 的 SHA-256。
