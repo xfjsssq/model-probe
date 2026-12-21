@@ -1,0 +1,18 @@
+{
+  "name": "model-probe",
+  "version": "0.1.0",
+  "description": "Model Probe — 本机运行的模型 API 测试面板：5 种文本协议、模型目录、图片 / 视频只读预检与确认后真实生成。",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xfjsssq/model-probe.git"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

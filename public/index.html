@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Model Probe：一个做文本、图片、视频模型连通性与质量测试的本地 API 面板。媒体先只读预检，再经显式确认真实生成并预览结果。">
+  <title>Model Probe · 模型 API 测试面板</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23121b17'/%3E%3Cpath d='M10 33h10l5-14 8 28 5-14h16' fill='none' stroke='%23c8f06a' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Model Probe 首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><path d="M4 17h5.2l2.4-7.2 5 14 2.6-6.8H28" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="brand-copy">
+          <span class="brand-name">Model Probe</span>
+          <span class="brand-sub">模型 API 测试面板</span>
+        </span>
+      </a>
+
+      <nav class="view-tabs" role="tablist" aria-label="面板视图">
+        <button class="view-tab is-active" id="tab-test" type="button" role="tab" aria-selected="true" aria-controls="view-test" data-view="test">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.2-6.5 4.6 13 2.4-6.5H21"/></svg>
+          <span>连通测试</span>
+        </button>
+        <button class="view-tab" id="tab-models" type="button" role="tab" aria-selected="false" aria-controls="view-models" data-view="models" tabindex="-1">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>
+          <span>模型目录</span>
+          <span class="tab-count" id="model-tab-count" hidden>0</span>
+        </button>
+      </nav>
+
+      <div class="top-note">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span>仅测试 · 不保存对话</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <div class="intro-copy">
+          <p class="eyebrow"><span>MODEL PROBE</span><span class="eyebrow-sep">/</span><span>测试面板</span></p>
+          <h1 id="page-title">先确认连通，<span class="highlight">再谈效果。</span></h1>
+          <p class="lede" id="page-lede">填好连接，选文本、图片或视频模型。媒体任务先只读预检确认可达；通过后可以二次确认真实生成，直接在面板里看图、看视频。</p>
+        </div>
+        <div class="intro-stats" aria-label="面板特点">
+          <div class="stat"><strong>5+2</strong><span>文本协议 · 媒体适配</span></div>
+          <div class="stat"><strong>2</strong><span>个视图，同一个连接</span></div>
+          <div class="stat"><strong>0</strong><span>条历史对话</span></div>
+        </div>
+      </section>
+
+      <div class="layout">
+        <aside class="connection-column" aria-label="连接设置">
+          <section class="panel config-card">
+            <div class="panel-head">
+              <div>
+                <p class="section-label">01 / CONNECTION</p>
+                <h2>连接配置</h2>
+              </div>
+              <button class="icon-button" id="reset-connection" type="button" title="恢复当前协议的默认地址" aria-label="恢复当前协议的默认地址">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></svg>
+              </button>
+            </div>
+
+            <div class="field">
+              <div class="field-label-row">
+                <span class="field-label" id="protocol-label">协议格式</span>
+                <span class="field-hint">点选切换</span>
+              </div>
+              <div class="protocol-picker" id="protocol-picker" role="radiogroup" aria-labelledby="protocol-label"></div>
+              <p class="protocol-desc" id="protocol-desc"></p>
+              <div class="protocol-pills" id="protocol-pills"></div>
+            </div>
+
+            <div class="field">
+              <label for="base-url">接口地址 <span class="label-en">Base URL</span></label>
+              <div class="input-wrap">
+                <input id="base-url" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://api.openai.com/v1" aria-describedby="base-url-help">
+              </div>
+              <p class="field-help" id="base-url-help">通常填到版本前缀（如 <code>/v1</code>）即可，不用写 <code>/chat/completions</code>。<button class="link-button" id="reset-base" type="button">用默认地址</button></p>
+            </div>
+
+            <div class="field">
+              <label for="api-key">API Key <span class="label-note">只留本页内存</span></label>
+              <div class="input-wrap key-wrap">
+                <input id="api-key" type="password" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="sk-…（本地服务可留空）" aria-describedby="key-help">
+                <button class="icon-button in-input" id="toggle-key" type="button" aria-label="显示 API Key" aria-pressed="false"></button>
+              </div>
+              <p class="field-help" id="key-help">不写入磁盘、不进入地址栏；关闭页面即清空。</p>
+            </div>
+
+            <div class="field">
+              <label for="model">模型名称 <span class="label-en">Model ID</span></label>
+              <div class="input-wrap model-wrap">
+                <input id="model" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="例如 gpt-4o-mini" list="model-suggestions">
+                <button class="model-fetch-link" id="go-models" type="button">
+                  <span>获取模型</span>
+                  <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+                </button>
+              </div>
+              <datalist id="model-suggestions"></datalist>
+              <p class="field-help" id="model-hint">不知道模型名？先到「模型目录」拉取，再点一下带回。</p>
+            </div>
+
+            <details class="advanced" id="advanced-box">
+              <summary>
+                <span>高级选项与请求预览</span>
+                <svg class="icon chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </summary>
+              <div class="advanced-body">
+                <div class="advanced-grid">
+                  <label class="mini-field">
+                    <span>超时（秒）</span>
+                    <input id="timeout" type="number" min="1" max="600" step="1" value="90" inputmode="numeric">
+                  </label>
+                  <label class="mini-field" id="token-param-field">
+                    <span>OpenAI 上限字段</span>
+                    <select id="token-param">
+                      <option value="max_tokens">max_tokens（兼容接口常用）</option>
+                      <option value="max_completion_tokens">max_completion_tokens（推理模型）</option>
+                    </select>
+                  </label>
+                </div>
+                <label class="mini-field extra-field" for="extra-json">
+                  <span>附加 JSON 参数（可选，按协议自动合并）</span>
+                  <textarea id="extra-json" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder='例如 {"reasoning_effort":"low"}'></textarea>
+                </label>
+                <p class="field-help">厂商专有开关放这里；与面板生成的核心字段同名时，以面板为准。</p>
+                <div class="request-preview">
+                  <div class="preview-head">
+                    <span id="preview-title">等价请求预览 · 已遮住 Key</span>
+                    <button class="copy-mini" id="copy-request" type="button">复制</button>
+                  </div>
+                  <pre id="request-preview" tabindex="0" aria-label="当前配置的等价 HTTP 请求"></pre>
+                </div>
+              </div>
+            </details>
+          </section>
+
+          <div class="privacy-note">
+            <span class="privacy-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+            </span>
+            <p><strong>只是一个测试面板。</strong>不发历史消息、不存对话。文本测试发一次请求；媒体预检只发只读 GET（详情，必要时回退目录），不自动重试。真实生图 / 生视频必须再由你确认一次，可能产生费用。</p>
+          </div>
+        </aside>
+
+        <div class="stage-column">
+          <section class="view is-active" id="view-test" role="tabpanel" aria-labelledby="tab-test">
+            <section class="panel composer-card">
+              <div class="composer-head">
+                <div>
+                  <p class="section-label" id="composer-label">02 / TEST MESSAGE</p>
+                  <h2 id="composer-title">发一句短的</h2>
+                </div>
+                <div class="run-actions">
+                  <button class="btn btn-primary" id="run-test" type="button">
+                    <span class="run-icon" aria-hidden="true"></span>
+                    <span id="run-label">运行测试</span>
+                    <kbd>Ctrl ↵</kbd>
+                  </button>
+                  <button class="btn btn-generate" id="generate-media" type="button" hidden disabled>
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16.5v4M17 18.5h4"/></svg>
+                    <span id="generate-label">真实生成…</span>
+                  </button>
+                  <button class="btn btn-stop" id="stop-test" type="button" hidden>
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg>
+                    <span id="stop-label">停止</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="task-switch" id="task-switch" role="radiogroup" aria-label="测试任务类型">
+                <span class="task-switch-label">测试类型</span>
+                <div class="task-options">
+                  <button class="task-chip is-active" type="button" role="radio" data-task="text" aria-checked="true" tabindex="0">
+                    <svg class="task-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h3l2-6 4 12 2.5-6H20"/></svg>
+                    <span class="task-copy"><strong>文本</strong><small>Chat · 看流式回复</small></span>
+                  </button>
+                  <button class="task-chip" type="button" role="radio" data-task="image" aria-checked="false" tabindex="-1">
+                    <svg class="task-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 17 5-5 4 4 2.5-2.5L20 18"/></svg>
+                    <span class="task-copy"><strong>图片</strong><small>Images · 预检 / 生图</small></span>
+                  </button>
+                  <button class="task-chip" type="button" role="radio" data-task="video" aria-checked="false" tabindex="-1">
+                    <svg class="task-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3"/><path d="m8 9.5 3.5 2.5L8 14.5z" fill="currentColor" stroke="none"/></svg>
+                    <span class="task-copy"><strong>视频</strong><small>Videos · 预检 / 生视频</small></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="prompt-box">
+                <textarea id="prompt" rows="2" maxlength="2000" spellcheck="false" aria-label="测试提示词">只回复 OK</textarea>
+                <div class="prompt-foot">
+                  <span id="prompt-hint">短文本输入 token 更少；不是聊天窗口。</span>
+                  <span class="prompt-count"><span id="prompt-count">6</span> 字符</span>
+                </div>
+              </div>
+
+              <div class="test-options" id="text-test-options">
+                <label class="token-field" for="max-tokens">
+                  <span>最大输出</span>
+                  <span class="token-input"><input id="max-tokens" type="number" min="1" max="32768" step="1" value="16" inputmode="numeric"><span>tokens</span></span>
+                </label>
+                <label class="switch-row">
+                  <input id="stream-toggle" type="checkbox" checked>
+                  <span class="switch" aria-hidden="true"><span></span></span>
+                  <span class="switch-copy"><strong>流式</strong><small>看首增量什么时候到</small></span>
+                </label>
+                <label class="switch-row probe-row" id="probe-label">
+                  <input id="probe-toggle" type="checkbox">
+                  <span class="switch warm" aria-hidden="true"><span></span></span>
+                  <span class="switch-copy"><strong>首增量即停</strong><small>探测模式：拿到首个有效增量就断开</small></span>
+                </label>
+              </div>
+              <div class="test-options media-options" id="media-test-options" hidden>
+                <label class="token-field media-inline-field" for="media-size">
+                  <span>画面尺寸</span>
+                  <input class="media-value-input" id="media-size" type="text" spellcheck="false" autocomplete="off" list="media-size-suggestions" placeholder="1024x1024">
+                </label>
+                <label class="token-field" id="image-count-field" for="media-count">
+                  <span>生成张数</span>
+                  <span class="token-input"><input id="media-count" type="number" min="1" max="10" step="1" value="1" inputmode="numeric"><span>张</span></span>
+                </label>
+                <label class="token-field" id="video-seconds-field" for="media-seconds" hidden>
+                  <span>视频时长</span>
+                  <span class="token-input"><input id="media-seconds" type="number" min="1" max="60" step="1" value="4" inputmode="numeric"><span>秒</span></span>
+                </label>
+                <label class="token-field media-inline-field" id="media-response-field" for="media-response-format">
+                  <span>返回格式</span>
+                  <select class="media-select" id="media-response-format">
+                    <option value="url">URL</option>
+                    <option value="b64_json">b64_json</option>
+                    <option value="">由服务端决定</option>
+                  </select>
+                </label>
+                <span class="media-api-chip" id="media-api-chip">POST /images/generations · 确认后发送</span>
+                <datalist id="media-size-suggestions"></datalist>
+              </div>
+              <p class="media-safety-note" id="media-safety-note" hidden></p>
+              <p class="probe-note" id="probe-note" hidden>探测模式只证明模型已开始生成；主动断开不代表免费，也验证不了完整回复。想测完整短回复，请关掉它。</p>
+            </section>
+
+            <section class="panel result-card" id="result-card" data-phase="idle">
+              <div class="result-head">
+                <div>
+                  <p class="section-label light">03 / READOUT</p>
+                  <h2>观测结果</h2>
+                </div>
+                <div class="status-pill" id="result-status" data-tone="idle" aria-live="polite">
+                  <span class="status-dot" aria-hidden="true"></span>
+                  <span id="result-status-text">等待测试</span>
+                </div>
+              </div>
+
+              <div class="result-empty" id="result-empty">
+                <div class="radar" aria-hidden="true">
+                  <span class="radar-ring ring-a"></span>
+                  <span class="radar-ring ring-b"></span>
+                  <span class="radar-ring ring-c"></span>
+                  <span class="radar-axis axis-x"></span>
+                  <span class="radar-axis axis-y"></span>
+                  <span class="radar-sweep"></span>
+                  <span class="radar-blip blip-a"></span>
+                  <span class="radar-blip blip-b"></span>
+                  <span class="radar-core"></span>
+                </div>
+                <h3 id="result-empty-title">结果会出现在这里</h3>
+                <p id="result-empty-desc">一次只测一句短文本。把响应过程拆开看：响应头什么时候到、第一个非空增量是什么、有没有正常收尾。</p>
+                <div class="empty-legend" id="result-empty-legend">
+                  <span><i class="legend-dot amber"></i>思考增量</span>
+                  <span><i class="legend-dot lime"></i>正文增量</span>
+                  <span><i class="legend-dot muted"></i>空包不算</span>
+                </div>
+              </div>
+
+              <div class="result-body" id="result-body" hidden>
+                <div class="metrics-row">
+                  <div class="metric">
+                    <span class="metric-label" id="metric-first-label">首个有效增量</span>
+                    <strong id="metric-first">—</strong>
+                    <span class="metric-sub" id="metric-first-kind">等待模型开始生成</span>
+                  </div>
+                  <div class="metric">
+                    <span class="metric-label">响应头</span>
+                    <strong id="metric-headers">—</strong>
+                    <span class="metric-sub" id="metric-http">HTTP —</span>
+                  </div>
+                  <div class="metric">
+                    <span class="metric-label">总耗时</span>
+                    <strong id="metric-total">—</strong>
+                    <span class="metric-sub" id="metric-mode">流式请求</span>
+                  </div>
+                </div>
+
+                <div class="pipeline" aria-label="测试流程">
+                  <div class="pipe-step" data-step="send" data-state="pending">
+                    <span class="pipe-dot" aria-hidden="true"></span>
+                    <span class="pipe-copy"><strong class="pipe-title">发送请求</strong><small class="pipe-state" id="step-send-state">等待开始</small></span>
+                  </div>
+                  <div class="pipe-step" data-step="headers" data-state="pending">
+                    <span class="pipe-dot" aria-hidden="true"></span>
+                    <span class="pipe-copy"><strong class="pipe-title">响应头</strong><small class="pipe-state" id="step-headers-state">等待连接</small></span>
+                  </div>
+                  <div class="pipe-step" data-step="first" data-state="pending">
+                    <span class="pipe-dot" aria-hidden="true"></span>
+                    <span class="pipe-copy"><strong class="pipe-title" id="step-first-title">首个有效增量</strong><small class="pipe-state" id="step-first-state">思考或正文</small></span>
+                  </div>
+                  <div class="pipe-step" data-step="finish" data-state="pending">
+                    <span class="pipe-dot" aria-hidden="true"></span>
+                    <span class="pipe-copy"><strong class="pipe-title">收尾</strong><small class="pipe-state" id="step-finish-state">等待结束</small></span>
+                  </div>
+                </div>
+
+                <div class="result-note" id="result-note" hidden></div>
+
+                <div class="error-box" id="error-box" role="alert" hidden>
+                  <div class="error-head">
+                    <span id="error-headline">请求失败</span>
+                    <span class="error-code" id="error-code"></span>
+                  </div>
+                  <p id="error-message"></p>
+                  <p class="error-hint" id="error-hint"></p>
+                </div>
+
+                <div class="transcript">
+                  <div class="stream-block thinking-block" id="thinking-block" hidden>
+                    <div class="stream-head">
+                      <span class="stream-label"><i class="legend-dot amber"></i>思考增量 <em id="thinking-field">reasoning</em></span>
+                      <span class="stream-count" id="thinking-count">0 字符</span>
+                    </div>
+                    <div class="stream-content" id="thinking-content"></div>
+                  </div>
+                  <div class="stream-block answer-block" id="answer-block">
+                    <div class="stream-head">
+                      <span class="stream-label"><i class="legend-dot lime"></i>正文回答 <em id="answer-field">content</em></span>
+                      <span class="stream-tools">
+                        <span class="stream-count" id="answer-count">0 字符</span>
+                        <button class="copy-result" id="copy-answer" type="button" hidden>
+                          <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                          <span>复制</span>
+                        </button>
+                      </span>
+                    </div>
+                    <div class="stream-content" id="answer-content"></div>
+                  </div>
+                </div>
+
+                <div class="result-footer">
+                  <div class="finish-line" id="finish-line">结束标记：等待…</div>
+                  <div class="usage-line"><span class="usage-label">用量 · 服务端报告</span><span id="usage-text">尚未返回</span></div>
+                </div>
+
+                <div class="verdict" id="verdict-box" data-tone="ok" hidden>
+                  <span class="verdict-mark" id="verdict-mark" aria-hidden="true">✓</span>
+                  <span id="verdict-text"></span>
+                </div>
+              </div>
+
+              <div class="media-body" id="media-body" hidden>
+                <div class="metrics-row">
+                  <div class="metric">
+                    <span class="metric-label">只读预检</span>
+                    <strong id="media-metric-state">—</strong>
+                    <span class="metric-sub" id="media-metric-http">尚未请求</span>
+                  </div>
+                  <div class="metric">
+                    <span class="metric-label" id="media-output-label">声明输出</span>
+                    <strong id="media-metric-output">—</strong>
+                    <span class="metric-sub" id="media-metric-protocols">等待模型元数据</span>
+                  </div>
+                  <div class="metric">
+                    <span class="metric-label">预检耗时</span>
+                    <strong id="media-metric-time">—</strong>
+                    <span class="metric-sub">只读 GET · 预检不生成媒体</span>
+                  </div>
+                </div>
+
+                <div class="media-checks" aria-label="只读预检进度">
+                  <div class="media-check" id="media-check-http" data-state="pending">
+                    <span class="media-check-dot" aria-hidden="true"></span>
+                    <div><strong>网关与鉴权</strong><small id="media-check-http-text">等待只读响应</small></div>
+                  </div>
+                  <div class="media-check" id="media-check-model" data-state="pending">
+                    <span class="media-check-dot" aria-hidden="true"></span>
+                    <div><strong>模型可读</strong><small id="media-check-model-text">等待模型元数据</small></div>
+                  </div>
+                  <div class="media-check" id="media-check-kind" data-state="pending">
+                    <span class="media-check-dot" aria-hidden="true"></span>
+                    <div><strong>输出模态匹配</strong><small id="media-check-kind-text">等待核对声明输出</small></div>
+                  </div>
+                </div>
+
+                <div class="media-id-card" id="media-id-card" hidden>
+                  <div class="media-id-top">
+                    <span class="media-id-glyph" id="media-kind-glyph" aria-hidden="true">图</span>
+                    <div class="media-id-copy">
+                      <span class="media-id-label" id="media-id-label">模型元数据</span>
+                      <strong id="media-model-name">—</strong>
+                      <span class="media-id-slug" id="media-model-id"></span>
+                    </div>
+                    <span class="media-lifecycle" id="media-lifecycle">—</span>
+                  </div>
+                  <dl class="media-meta-grid">
+                    <div><dt>声明协议</dt><dd id="media-protocols">—</dd></div>
+                    <div><dt>输入模态</dt><dd id="media-inputs">—</dd></div>
+                    <div><dt>输出模态</dt><dd id="media-outputs">—</dd></div>
+                    <div><dt>上下文 / 输出上限</dt><dd id="media-limits">—</dd></div>
+                  </dl>
+                </div>
+
+                <div class="error-box" id="media-error-box" role="alert" hidden>
+                  <div class="error-head">
+                    <span id="media-error-headline">预检失败</span>
+                    <span class="error-code" id="media-error-code"></span>
+                  </div>
+                  <p id="media-error-message"></p>
+                  <p class="error-hint" id="media-error-hint"></p>
+                </div>
+
+                <div class="media-boundary" id="media-boundary">
+                  <div class="media-boundary-col checked">
+                    <span class="media-boundary-kicker">这次确认的</span>
+                    <p id="media-confirmed-text">预检完成后，这里只列出只读层面确认的事实。</p>
+                  </div>
+                  <div class="media-boundary-col unchecked">
+                    <span class="media-boundary-kicker">这次没有验证的</span>
+                    <ul>
+                      <li>上游推理与完整生成链路</li>
+                      <li>账户余额、配额、计费与授权</li>
+                      <li>实际媒体内容、质量与成功率</li>
+                    </ul>
+                  </div>
+                </div>
+                <div class="media-transport-note" id="media-transport-note"></div>
+                <div class="verdict" id="media-verdict" data-tone="ok" hidden>
+                  <span class="verdict-mark" id="media-verdict-mark" aria-hidden="true">✓</span>
+                  <span id="media-verdict-text"></span>
+                </div>
+
+                <div class="media-gen-gate" id="media-gen-gate" hidden>
+                  <div class="media-gen-gate-copy">
+                    <span class="media-gen-kicker">NEXT / REAL GENERATION</span>
+                    <strong id="media-gen-gate-title">连通性已确认，可以试真实生成</strong>
+                    <p id="media-gen-gate-desc">真实调用可能消耗额度或产生费用；点击后还要再确认一次。</p>
+                  </div>
+                  <button class="btn gen-open-inline" id="gen-open-inline" type="button">
+                    <span id="gen-open-inline-label">生成图片…</span>
+                  </button>
+                </div>
+
+                <div class="generation-box" id="generation-box" hidden>
+                  <div class="gen-head">
+                    <div>
+                      <span class="gen-kicker"><span class="gen-live-dot" aria-hidden="true"></span>REAL RUN / <span id="gen-kind-tag">IMAGE</span></span>
+                      <h3 id="gen-heading">真实生成</h3>
+                    </div>
+                    <span class="gen-status" id="gen-status" data-tone="running" aria-live="polite">
+                      <span class="gen-status-dot" aria-hidden="true"></span>
+                      <span id="gen-status-text">准备请求…</span>
+                    </span>
+                  </div>
+                  <div class="gen-request-summary" id="gen-request-summary"></div>
+                  <div class="gen-stages" aria-label="真实生成进度">
+                    <div class="gen-stage" id="gen-stage-submit" data-state="pending">
+                      <span class="gen-stage-dot" aria-hidden="true"></span>
+                      <div><strong>提交请求</strong><small id="gen-stage-submit-text">等待确认写入后提交</small></div>
+                    </div>
+                    <div class="gen-stage" id="gen-stage-wait" data-state="pending">
+                      <span class="gen-stage-dot" aria-hidden="true"></span>
+                      <div><strong>等待生成</strong><small id="gen-stage-wait-text">等待网关响应</small></div>
+                    </div>
+                    <div class="gen-stage" id="gen-stage-fetch" data-state="pending">
+                      <span class="gen-stage-dot" aria-hidden="true"></span>
+                      <div><strong>取回结果</strong><small id="gen-stage-fetch-text">等待生成结果</small></div>
+                    </div>
+                  </div>
+                  <p class="gen-progress-line" id="gen-progress-line" aria-live="polite"></p>
+
+                  <div class="error-box gen-error" id="gen-error" role="alert" hidden>
+                    <div class="error-head">
+                      <span id="gen-error-headline">生成失败</span>
+                      <span class="error-code" id="gen-error-code"></span>
+                    </div>
+                    <p id="gen-error-message"></p>
+                    <p class="error-hint" id="gen-error-hint"></p>
+                  </div>
+                  <div class="gen-resume-actions" id="gen-resume-actions" hidden>
+                    <button class="btn gen-resume-btn" id="gen-resume" type="button">继续查询状态（仅 GET）</button>
+                    <button class="btn gen-abandon-btn" id="gen-abandon" type="button">放弃追踪此任务</button>
+                  </div>
+
+                  <div class="gen-output" id="gen-output" hidden>
+                    <div class="gen-output-head">
+                      <div>
+                        <span class="gen-kicker">OUTPUT / 生成结果</span>
+                        <strong id="gen-output-title">生成完成</strong>
+                      </div>
+                      <span class="gen-output-meta" id="gen-output-meta"></span>
+                    </div>
+                    <div class="gen-images" id="gen-images" hidden></div>
+                    <div class="gen-video-wrap" id="gen-video-wrap" hidden>
+                      <video id="gen-video" controls playsinline preload="auto"></video>
+                    </div>
+                    <p class="gen-output-note" id="gen-output-note"></p>
+                    <div class="gen-output-actions">
+                      <a class="btn gen-save" id="gen-save" download hidden>保存视频</a>
+                      <button class="btn gen-again" id="gen-again" type="button">再次生成…</button>
+                    </div>
+                  </div>
+
+                  <div class="gen-request-log" id="gen-request-log"></div>
+                  <p class="gen-footnote">真实生成结果只在当前页面内存中，刷新即清除；只有你点保存时浏览器才会下载到本地。停止等待或关闭页面不会取消已提交的上游任务，也可能不免除费用。</p>
+                </div>
+              </div>
+            </section>
+          </section>
+
+          <section class="view" id="view-models" role="tabpanel" aria-labelledby="tab-models" hidden>
+            <section class="panel models-card">
+              <div class="models-head">
+                <div>
+                  <p class="section-label">02 / MODEL CATALOG</p>
+                  <h2>模型目录</h2>
+                  <p class="models-sub">只读模型目录，不调用模型。类型徽章先按名称推测；点「识别输出类型」读取单模型详情后，才以网关声明的协议和模态为准。</p>
+                </div>
+                <button class="btn btn-primary btn-fetch" id="fetch-models" type="button">
+                  <span class="fetch-icon" aria-hidden="true"></span>
+                  <span id="fetch-label">获取模型列表</span>
+                </button>
+              </div>
+
+              <div class="models-connection" id="models-connection"></div>
+              <div class="notice-box info" id="models-stale" hidden></div>
+
+              <div class="models-toolbar" id="models-toolbar" hidden>
+                <div class="search-box">
+                  <svg class="icon search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4.5 4.5"/></svg>
+                  <input id="model-search" type="search" placeholder="搜索模型名称、显示名或说明…" spellcheck="false" autocomplete="off" aria-label="搜索模型">
+                  <button class="icon-button search-clear" id="clear-search" type="button" aria-label="清空搜索" hidden>
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                  </button>
+                </div>
+                <span class="model-count" id="model-count"></span>
+              </div>
+
+              <div class="catalog-tools" id="catalog-tools" hidden>
+                <div class="catalog-filters" id="catalog-filters" role="group" aria-label="按模型类型筛选">
+                  <button class="filter-chip is-active" type="button" data-kind="all" aria-pressed="true">全部 <span data-kind-count="all">0</span></button>
+                  <button class="filter-chip" type="button" data-kind="text" aria-pressed="false">文本 <span data-kind-count="text">0</span></button>
+                  <button class="filter-chip" type="button" data-kind="image" aria-pressed="false">图片 <span data-kind-count="image">0</span></button>
+                  <button class="filter-chip" type="button" data-kind="video" aria-pressed="false">视频 <span data-kind-count="video">0</span></button>
+                  <button class="filter-chip" type="button" data-kind="other" aria-pressed="false">其他 <span data-kind-count="other">0</span></button>
+                </div>
+                <button class="btn enrich-models" id="enrich-models" type="button">
+                  <svg class="enrich-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M4 12h6M4 17h12"/><circle cx="17" cy="7" r="2.2"/><circle cx="13" cy="17" r="2.2"/></svg>
+                  <span id="enrich-label">识别输出类型</span>
+                  <span class="enrich-readonly" id="enrich-readonly">只读</span>
+                </button>
+              </div>
+              <p class="catalog-tools-note" id="enrich-status" hidden></p>
+
+              <div class="notice-box error" id="models-error" role="alert" hidden>
+                <div class="notice-icon" aria-hidden="true">!</div>
+                <div class="notice-copy">
+                  <strong id="models-error-title">获取模型列表失败</strong>
+                  <p id="models-error-message"></p>
+                  <p class="notice-hint" id="models-error-hint"></p>
+                  <button class="link-button notice-retry" id="retry-models" type="button">再试一次</button>
+                </div>
+              </div>
+
+              <div class="models-content" id="models-content" aria-live="polite"></div>
+            </section>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="page-footer">
+      <span>Model Probe <span class="footer-sep">/</span> 本地测试台</span>
+      <span class="footer-right"><span class="footer-dot"></span>仅监听 127.0.0.1<span class="footer-sep">·</span>Key 不落盘<span class="footer-sep">·</span>真实生成前二次确认</span>
+    </footer>
+  </div>
+
+  <dialog class="confirm-dialog" id="generate-dialog" aria-labelledby="gen-confirm-title" aria-describedby="gen-confirm-warning">
+    <div class="dialog-body">
+      <div class="dialog-top">
+        <span class="dialog-warn-icon" aria-hidden="true">!</span>
+        <div class="dialog-heading">
+          <p class="dialog-kicker">REAL GENERATION · 可能计费</p>
+          <h2 id="gen-confirm-title">确认真实生成？</h2>
+        </div>
+        <button class="icon-button dialog-close" id="gen-dialog-close" type="button" aria-label="关闭确认窗口">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p class="dialog-warning" id="gen-confirm-warning">下一步会真实调用模型，可能立即扣费或创建计费任务。</p>
+      <div class="dialog-summary" id="gen-confirm-summary"></div>
+      <details class="dialog-details">
+        <summary>查看将发送的请求体（含提示词，不含 Key）</summary>
+        <pre id="gen-confirm-body" tabindex="0"></pre>
+      </details>
+      <label class="dialog-ack" for="gen-confirm-check">
+        <input id="gen-confirm-check" type="checkbox">
+        <span>我确认这是我要发起的真实生成，并知悉可能消耗账户额度或产生费用；停止等待或放弃追踪不会撤回已提交的任务。</span>
+      </label>
+      <div class="dialog-actions">
+        <button class="btn dialog-cancel" id="gen-confirm-cancel" type="button">先不生成</button>
+        <button class="btn dialog-go" id="gen-confirm-go" type="button" disabled>
+          <span id="gen-confirm-go-label">确认并生成</span>
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="false"></div>
+  <noscript>
+    <div class="noscript">这个面板需要 JavaScript 才能运行。请确认浏览器没有禁用脚本，然后刷新页面。</div>
+  </noscript>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
